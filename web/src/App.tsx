@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import SgMap, { type Position } from './SgMap'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
@@ -10,6 +11,7 @@ type Debug = {
   timestamp?: string
   geoError?: string
   api?: string
+  apiBody?: string
 }
 
 async function queryPermission(): Promise<string> {
@@ -34,6 +36,7 @@ function getPosition(): Promise<GeolocationPosition> {
 export default function App() {
   const [debug, setDebug] = useState<Debug>({ permission: 'checking...' })
   const [busy, setBusy] = useState(false)
+  const [position, setPosition] = useState<Position | null>(null)
 
   useEffect(() => {
     queryPermission().then((permission) => setDebug((d) => ({ ...d, permission })))
@@ -65,6 +68,7 @@ export default function App() {
 
     const { latitude, longitude, accuracy } = pos.coords
     const timestamp = new Date(pos.timestamp).toISOString()
+    setPosition({ lat: latitude, lon: longitude, accuracy })
     const base: Debug = {
       permission: await queryPermission(),
       latitude,
@@ -76,17 +80,25 @@ export default function App() {
     setDebug(base)
 
     let api: string
+    let apiBody: string | undefined
     try {
       const res = await fetch(`${API_URL}/location`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat: latitude, lon: longitude, timestamp }),
+        body: JSON.stringify({ lat: latitude, lon: longitude, accuracy, timestamp }),
       })
       api = `status ${res.status}${res.ok ? '' : ` ${res.statusText}`}`
+      if (res.headers.get('content-type')?.includes('application/json')) {
+        try {
+          apiBody = JSON.stringify(await res.json(), null, 2)
+        } catch (err) {
+          apiBody = `invalid JSON: ${err instanceof Error ? err.message : String(err)}`
+        }
+      }
     } catch (err) {
       api = `error: ${err instanceof Error ? err.message : String(err)}`
     }
-    setDebug({ ...base, api })
+    setDebug({ ...base, api, apiBody })
     setBusy(false)
   }, [])
 
@@ -98,6 +110,7 @@ export default function App() {
     `timestamp:  ${debug.timestamp ?? '-'}`,
     `geo error:  ${debug.geoError ?? '-'}`,
     `api (${API_URL}/location): ${debug.api ?? '-'}`,
+    ...(debug.apiBody ? [`api body:\n${debug.apiBody}`] : []),
   ]
 
   return (
@@ -117,6 +130,7 @@ export default function App() {
         >
           {busy ? 'Working...' : 'Send location'}
         </button>
+        <SgMap position={position} />
         <pre className="w-full overflow-x-auto rounded-md bg-gray-900 p-4 text-sm text-green-300 whitespace-pre-wrap break-all">
           {lines.join('\n')}
         </pre>

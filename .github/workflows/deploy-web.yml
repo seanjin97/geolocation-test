@@ -2,7 +2,7 @@ name: Deploy web to GitHub Pages
 
 on:
   push:
-    branches: [main, claude/brave-hypatia-vivh8u]
+    branches: [master]
     paths: ["web/**", ".github/workflows/deploy-web.yml"]
   workflow_dispatch:
 

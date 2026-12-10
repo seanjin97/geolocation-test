@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -11,8 +12,15 @@ import (
 type location struct {
 	Lat       *float64 `json:"lat"`
 	Lon       *float64 `json:"lon"`
+	Accuracy  *float64 `json:"accuracy"`
 	Timestamp string   `json:"timestamp"`
 }
+
+// Rough bounding box for Singapore; points outside are rejected.
+const (
+	sgMinLat, sgMaxLat = 1.13, 1.50
+	sgMinLon, sgMaxLon = 103.55, 104.13
+)
 
 func handleLocation(w http.ResponseWriter, r *http.Request) {
 	var loc location
@@ -24,8 +32,19 @@ func handleLocation(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "lat and lon are required", http.StatusBadRequest)
 		return
 	}
-	log.Printf("received_at=%s lat=%f lon=%f client_timestamp=%q",
-		time.Now().Format(time.RFC3339), *loc.Lat, *loc.Lon, loc.Timestamp)
+	lat, lon := *loc.Lat, *loc.Lon
+	if lat < sgMinLat || lat > sgMaxLat || lon < sgMinLon || lon > sgMaxLon {
+		http.Error(w, "location outside Singapore", http.StatusBadRequest)
+		return
+	}
+
+	// %v prints the shortest representation that round-trips, so raw WGS84 values are logged losslessly.
+	accuracy := "null"
+	if loc.Accuracy != nil {
+		accuracy = fmt.Sprint(*loc.Accuracy)
+	}
+	log.Printf("received_at=%s lat=%v lon=%v accuracy_m=%s client_timestamp=%q",
+		time.Now().Format(time.RFC3339Nano), lat, lon, accuracy, loc.Timestamp)
 	w.WriteHeader(http.StatusNoContent)
 }
 
