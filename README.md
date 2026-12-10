@@ -86,7 +86,6 @@ Mobile location sharing: pitfalls and trade-offs.
 - Reliability: queue offline, upload in batches, expect gaps
 - Privacy (PDPA): consent, purpose, visible "sharing on", easy stop, retention limit
 - Backend: one request per tap → a stream per user; batch endpoint, PostGIS, WGS84
-- Build path: Capacitor (reuse this React app) → React Native / Flutter if fully native
 
 ## 5. Recommendation
 
@@ -97,7 +96,7 @@ Mobile location sharing: pitfalls and trade-offs.
   - re-check the permission on return and prompt a retry
 - Trade-off: manual recovery (~8–9 steps on iPhone)
 - Many users stuck → reconsider native
-- **Continuous → native** (start with Capacitor)
+- **Continuous → native**
 
 ## Project
 
