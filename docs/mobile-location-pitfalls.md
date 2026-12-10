@@ -39,6 +39,9 @@ Observed on iPhone: Safari's site setting was *Ask*, yet the page got `code 1: U
 
 ### UX
 - Users need guidance in every failure case. A page **can't open device Settings**; a native app can link directly to its own settings page.
+  - iOS: the only public API (`UIApplication.openSettingsURLString`) is native-only and opens the app's *own* page. `App-Prefs:` / `prefs:root=` links are private, undocumented and generally blocked when a web page tries them.
+  - Android: Chrome only follows `intent://` links to activities marked browsable; Settings screens aren't, so a page can't open them.
+  - What web *can* do: detect the OS and browser (including in-app browsers), show the exact settings path for that device, re-check the permission when the user returns to the tab (`visibilitychange`, `PermissionStatus.onchange`), and flag approximate fixes using `accuracy`.
 - The page sees the same `denied` whether the OS, the browser or the site blocked it, so instructions must cover all of them.
 
 ## 3. Web vs native (push to send)
@@ -57,7 +60,7 @@ Observed on iPhone: Safari's site setting was *Ask*, yet the page got `code 1: U
 
 **"Better UX" for native, quantified:** about half the taps on first grant, about 3× fewer steps to recover, a permanent grant, and failures it can diagnose exactly. That allows targeted, one-tap fixes instead of generic instructions.
 
-**For push to send, web is viable** if the UI handles the `denied` and approximate cases with clear per-platform instructions.
+**For push to send, web is viable** if the UX manages the permission layers well (see §5).
 
 ## 4. Moving to continuous sharing
 
@@ -80,5 +83,13 @@ Other concerns:
 
 ## 5. Recommendation
 
-- **Now (push to send):** stay on web. Request location in the click handler, show `accuracy`, flag approximate fixes, and show per-platform instructions on `denied`.
-- **If continuous is needed:** move to a native app (start with Capacitor). Budget for store reviews, background-permission UX, battery tuning and a privacy policy.
+**Use web for push to send, provided we accept that the permission layers are handled through UX** rather than fixed in code. That means:
+- requesting location directly in the click handler
+- detecting the OS and browser, including in-app browsers ("Open in Safari/Chrome" with a copy-link button)
+- on `denied`, `timeout` or `unavailable`: a step-by-step checklist for that device covering every layer in §1
+- on approximate (`accuracy` > ~1000 m): the precise-location steps
+- re-checking the permission when the user returns from Settings, and prompting a retry
+
+The trade-off we accept is that recovery is manual (about 8–9 steps on iPhone), because a page can't open Settings. If analytics show many users stuck at a blocked layer, that is the signal to reconsider native.
+
+**If continuous sharing is needed:** move to a native app (start with Capacitor). Budget for store reviews, background-permission UX, battery tuning and a privacy policy.
