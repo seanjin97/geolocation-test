@@ -48,9 +48,10 @@ Mobile location sharing: pitfalls and trade-offs.
 - Android "Google Location Accuracy" off → worse indoors
 
 **Opening Settings**
-- Web: **can't** open Settings on either platform
+- Web: **can't** open Settings on either platform (confirmed on device)
   - iOS `App-Prefs:` links are private and blocked from web pages
   - Android Chrome won't follow `intent:` links to Settings screens
+  - **Only manual, multi-step recovery is possible on web**
 - Native: one tap to the app's own settings page
 - Web workaround: detect OS/browser → show exact steps → re-check permission on return (`visibilitychange`)
 
@@ -61,7 +62,7 @@ Mobile location sharing: pitfalls and trade-offs.
 | Install | None (link) | App store |
 | First grant | 2 taps, may re-prompt | 1 tap, permanent |
 | Precise choice | OS toggle only | In system prompt |
-| Recovery from OS block | ~8–9 manual steps | ~3 taps (deep link) |
+| Recovery from OS block | ~8–9 manual steps (no deep link possible) | ~3 taps (deep link) |
 | Knows why it failed | No (`denied` only) | Yes, per layer |
 | Detects approximate | Heuristic (`accuracy`) | Exact API |
 | Background | No | Yes |
