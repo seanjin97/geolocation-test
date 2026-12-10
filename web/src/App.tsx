@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import SgMap, { type Position } from './SgMap'
+import LocationGuide, { type GuideReason } from './LocationGuide'
+import { platform } from './platform'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+
+/** Fixes less accurate than this (metres) show the "approximate" guide. */
+export const APPROXIMATE_ACCURACY_M = 1000
+
+const ERROR_REASONS: Record<number, GuideReason> = { 1: 'denied', 2: 'unavailable', 3: 'timeout' }
+
+type Guide = { reason: GuideReason; accuracy?: number; permissionAtError?: string }
 
 type Debug = {
   permission: string
@@ -37,9 +46,26 @@ export default function App() {
   const [debug, setDebug] = useState<Debug>({ permission: 'checking...' })
   const [busy, setBusy] = useState(false)
   const [position, setPosition] = useState<Position | null>(null)
+  const [guide, setGuide] = useState<Guide | null>(null)
 
+  // Check permission on load, and again whenever the user comes back (e.g. from Settings).
   useEffect(() => {
-    queryPermission().then((permission) => setDebug((d) => ({ ...d, permission })))
+    const refresh = () => queryPermission().then((permission) => setDebug((d) => ({ ...d, permission })))
+    const onVisible = () => document.visibilityState === 'visible' && refresh()
+    let status: PermissionStatus | undefined
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    navigator.permissions
+      ?.query({ name: 'geolocation' })
+      .then((s) => {
+        status = s
+        s.onchange = refresh
+      })
+      .catch(() => {})
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      if (status) status.onchange = null
+    }
   }, [])
 
   const sendLocation = useCallback(async () => {
@@ -52,6 +78,7 @@ export default function App() {
     // iOS Safari may skip the permission prompt and auto-deny if the user gesture is lost.
     const positionPromise = getPosition()
     setBusy(true)
+    setGuide(null)
     setDebug((d) => ({ permission: d.permission }))
 
     let pos: GeolocationPosition
@@ -59,10 +86,9 @@ export default function App() {
       pos = await positionPromise
     } catch (err) {
       const e = err as GeolocationPositionError
-      setDebug({
-        permission: await queryPermission(),
-        geoError: `code ${e.code}: ${e.message}`,
-      })
+      const permission = await queryPermission()
+      setDebug({ permission, geoError: `code ${e.code}: ${e.message}` })
+      setGuide({ reason: ERROR_REASONS[e.code] ?? 'unavailable', permissionAtError: permission })
       setBusy(false)
       return
     }
@@ -70,6 +96,7 @@ export default function App() {
     const { latitude, longitude, accuracy } = pos.coords
     const timestamp = new Date(pos.timestamp).toISOString()
     setPosition({ lat: latitude, lon: longitude, accuracy })
+    if (accuracy > APPROXIMATE_ACCURACY_M) setGuide({ reason: 'approximate', accuracy })
     const base: Debug = {
       permission: await queryPermission(),
       latitude,
@@ -103,7 +130,14 @@ export default function App() {
     setBusy(false)
   }, [])
 
+  // Permission moved away from what it was at the denial, e.g. the user fixed Settings.
+  const settingsChanged =
+    guide?.reason === 'denied' &&
+    debug.permission !== guide.permissionAtError &&
+    (debug.permission === 'granted' || debug.permission === 'prompt')
+
   const lines = [
+    `platform:   ${platform.os} / ${platform.browser}`,
     `permission: ${debug.permission}`,
     `latitude:   ${debug.latitude ?? '-'}`,
     `longitude:  ${debug.longitude ?? '-'}`,
@@ -131,6 +165,15 @@ export default function App() {
         >
           {busy ? 'Working...' : 'Send location'}
         </button>
+        {guide && (
+          <LocationGuide
+            reason={guide.reason}
+            accuracy={guide.accuracy}
+            platform={platform}
+            settingsChanged={settingsChanged}
+            onRetry={sendLocation}
+          />
+        )}
         <SgMap position={position} />
         <pre className="w-full overflow-x-auto rounded-md bg-gray-900 p-4 text-sm text-green-300 whitespace-pre-wrap break-all">
           {lines.join('\n')}
