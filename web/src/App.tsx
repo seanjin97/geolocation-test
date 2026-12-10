@@ -85,7 +85,7 @@ export default function App() {
       const res = await fetch(`${API_URL}/location`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ lat: latitude, lon: longitude, timestamp }),
+        body: JSON.stringify({ lat: latitude, lon: longitude, accuracy, timestamp }),
       })
       api = `status ${res.status}${res.ok ? '' : ` ${res.statusText}`}`
       if (res.headers.get('content-type')?.includes('application/json')) {
