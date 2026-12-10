@@ -43,19 +43,20 @@ export default function App() {
   }, [])
 
   const sendLocation = useCallback(async () => {
-    setBusy(true)
-    const permission = await queryPermission()
-    setDebug({ permission })
-
     if (!('geolocation' in navigator)) {
-      setDebug({ permission, geoError: 'Geolocation API not supported by this browser' })
-      setBusy(false)
+      setDebug({ permission: await queryPermission(), geoError: 'Geolocation API not supported by this browser' })
       return
     }
 
+    // Call getCurrentPosition synchronously inside the click handler (no await before it):
+    // iOS Safari may skip the permission prompt and auto-deny if the user gesture is lost.
+    const positionPromise = getPosition()
+    setBusy(true)
+    setDebug((d) => ({ permission: d.permission }))
+
     let pos: GeolocationPosition
     try {
-      pos = await getPosition()
+      pos = await positionPromise
     } catch (err) {
       const e = err as GeolocationPositionError
       setDebug({
