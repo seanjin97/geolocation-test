@@ -76,11 +76,6 @@ function stepsFor({ os, browser }: Platform, preciseOnly: boolean): ReactNode[] 
   return genericSteps(preciseOnly)
 }
 
-const SETTINGS_URL: Partial<Record<Platform['os'], string>> = {
-  ios: 'App-Prefs:Privacy&path=LOCATION',
-  android: 'intent:#Intent;action=android.settings.LOCATION_SOURCE_SETTINGS;end',
-}
-
 function title(reason: GuideReason, accuracy?: number) {
   switch (reason) {
     case 'denied':
@@ -98,7 +93,6 @@ export default function LocationGuide({ reason, platform, accuracy, settingsChan
   const [copied, setCopied] = useState(false)
   const approximate = reason === 'approximate'
   const steps = stepsFor(platform, approximate)
-  const settingsUrl = SETTINGS_URL[platform.os]
   const mainBrowser = platform.os === 'ios' ? 'Safari' : platform.os === 'android' ? 'Chrome' : 'your main browser'
 
   const copyLink = () => {
@@ -143,14 +137,6 @@ export default function LocationGuide({ reason, platform, accuracy, settingsChan
         ))}
       </ol>
 
-      {settingsUrl && (
-        <div className="mt-3">
-          <a href={settingsUrl} className="text-xs underline">
-            Experimental (unofficial): try opening Settings
-          </a>
-          <p className="text-xs opacity-70">Browsers usually block this; if nothing happens, follow the steps above.</p>
-        </div>
-      )}
 
       {settingsChanged && <p className="mt-2 font-medium">Settings changed — tap Try again</p>}
 
